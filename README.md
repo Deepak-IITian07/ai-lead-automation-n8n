@@ -1,243 +1,427 @@
 # AI Lead Automation with n8n
 
-An n8n project that takes an inbound lead from a website form and handles everything a sales team usually does by hand in the first few days:
+An AI-powered lead management and automation system built with **n8n, PostgreSQL, Docker, and LLM integration**.
 
-1. **Capture**: a webhook receives the form, validates it and filters out bots.
-2. **Classify**: an LLM scores the lead and sorts it into hot, warm, cold or spam, with a short summary for the sales rep. If no AI key is configured, or the model call fails, a rule-based scorer takes over.
-3. **CRM**: the lead is saved to a Postgres CRM with its score, owner and status, and every step is logged in an activity table.
-4. **Follow up**: the lead gets a personal first reply straight away, hot leads trigger an alert to their sales rep, and a scheduler sends the rest of the email sequence until the lead books a call, unsubscribes or the sequence runs out.
+The system automates the initial sales process, from capturing website leads to qualification, CRM management, and personalized email follow-ups.
 
-Everything runs locally with Docker: n8n, Postgres as the CRM, and Mailpit to catch the emails so nothing is sent for real.
+## Overview
+
+The workflow handles the typical tasks a sales team performs after receiving a new lead:
+
+1. **Capture:** Receives website form submissions through a webhook, validates the input, and filters out bots.
+2. **Qualify:** Uses an LLM to score and categorize leads as hot, warm, cold, or spam. A rule-based fallback handles cases where AI is unavailable or fails.
+3. **Manage:** Stores leads, scores, owners, statuses, and activity history in PostgreSQL.
+4. **Follow up:** Sends personalized emails, alerts sales representatives about hot leads, and schedules follow-ups.
+5. **Monitor:** Provides a CRM dashboard to monitor leads, pipeline statistics, and lead statuses.
+
+Everything runs locally using Docker Compose. Mailpit captures outgoing emails for testing, so no real emails are sent by default.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    form[Website form] -->|POST /webhook/lead| intake
+    form[Website Form] --> intake[Lead Intake Webhook]
 
-    subgraph n8n
-        intake[1. Lead intake] --> classify{AI configured?}
-        classify -->|yes| llm[LLM classification]
-        classify -->|no / error| rules[Rule-based scorer]
-        llm --> save[(Save to CRM)]
+    subgraph n8n [n8n Automation]
+        intake --> classify{AI Available?}
+        classify -->|Yes| llm[LLM Classification]
+        classify -->|No / Error| rules[Rule-Based Scoring]
+        llm --> save[(Save Lead)]
         rules --> save
-        save --> route{Category}
-        route -->|hot| alert[Alert sales rep]
-        route -->|hot / warm / cold| reply[Send first reply]
-        route -->|spam| stop[No outreach]
-        scheduler[2. Follow-up scheduler<br/>every minute] --> followup[Send next email<br/>in sequence]
-        actions[3. Lead actions<br/>book / unsubscribe links]
-        board[4. CRM board]
+
+        save --> route{Lead Category}
+        route -->|Hot| alert[Alert Sales Rep]
+        route -->|Hot / Warm / Cold| reply[Send First Reply]
+        route -->|Spam| stop[Stop Outreach]
+
+        scheduler[Follow-up Scheduler] --> followup[Send Follow-up]
+        actions[Book / Unsubscribe Actions]
+        board[CRM Dashboard]
     end
 
-    save --- crm[(Postgres CRM)]
-    followup --- crm
-    actions --- crm
-    board --- crm
-    reply --> mail[Mailpit inbox]
+    save --- db[(PostgreSQL CRM)]
+    followup --- db
+    actions --- db
+    board --- db
+
+    reply --> mail[Mailpit Inbox]
     alert --> mail
     followup --> mail
 ```
 
-## What you can see in the demo
+## Tech Stack
 
-| Lead | What happens |
-| --- | --- |
-| Head of Operations asks for a demo and pricing this week | **hot**, assigned to a rep, rep gets an alert, lead gets a reply with a booking link, follow-ups after 1 and 3 days |
-| Small agency asks how the tool connects to Google Sheets | **warm**, assigned to a rep, reply plus follow-ups after 3 and 7 days |
-| Student researching a thesis | **cold**, gentle reply, slower nurture sequence (7 and 21 days) |
-| SEO agency selling backlinks | **spam**, stored as disqualified, no emails |
-| Bot that fills the hidden `_hp` field | **spam**, the AI is not even called |
-| Form without an email address | rejected with HTTP 422 and a list of errors |
-| Same person submits again | recognised as a duplicate, logged, no second email |
+| Component | Technology |
+|---|---|
+| Workflow automation | n8n |
+| Backend automation | n8n workflows and JavaScript |
+| Database | PostgreSQL |
+| AI integration | OpenAI-compatible LLM APIs |
+| Local infrastructure | Docker Compose |
+| Email testing | Mailpit |
+| CRM interface | HTML, CSS, JavaScript |
+| Version control | Git and GitHub |
 
-With `DEMO_FAST_FOLLOW_UPS=true` (the default) one sequence "day" is one minute, so you can watch a whole sequence arrive in Mailpit within a few minutes. **Book a call** in any email opens a short confirmation page. Confirming marks the lead as `meeting_requested`, stops the follow-ups, tells the owner and forwards to the calendar. **Unsubscribe** works the same way and stops the follow-ups as well.
+## Features
 
-## Quick start
+### 1. Automated Lead Capture
 
-You need Docker with Compose v2. On Windows, Docker Desktop with Git Bash works fine.
+- Receives leads through an HTTP webhook.
+- Validates and normalizes submitted information.
+- Filters bot submissions and invalid inputs.
+- Detects duplicate leads.
+- Supports optional webhook-secret authentication.
+
+### 2. AI-Powered Lead Qualification
+
+- Classifies leads into hot, warm, cold, or spam.
+- Generates a lead score and short summary.
+- Uses an OpenAI-compatible LLM endpoint.
+- Falls back to rule-based scoring when AI is unavailable.
+- Assigns sales representatives to qualified leads.
+
+### 3. PostgreSQL CRM
+
+- Stores lead information, scores, owners, and statuses.
+- Maintains a lead activity log.
+- Tracks follow-up schedules and email sequence progress.
+- Prevents duplicate submissions from creating duplicate outreach.
+
+### 4. Automated Email Follow-ups
+
+- Sends a personalized first response.
+- Alerts sales representatives about hot leads.
+- Schedules follow-up emails based on lead category.
+- Retries failed email deliveries.
+- Stops follow-ups when a lead books a meeting or unsubscribes.
+
+### 5. CRM Dashboard
+
+A redesigned, responsive CRM interface for monitoring and managing the lead pipeline.
+
+Dashboard functionality includes:
+
+- Pipeline KPI cards and lead statistics.
+- Lead information displayed in a structured table.
+- Search functionality.
+- Filtering by lead category and status.
+- Sortable table columns.
+- Refresh functionality.
+- Empty-state handling when no leads or matching results are available.
+- Responsive layout for desktop and mobile screens.
+
+## Demo Scenarios
+
+| Lead scenario | Expected result |
+|---|---|
+| Operations head requests a demo and pricing | Hot lead, sales alert, personalized reply, follow-ups |
+| Small agency asks about integration | Warm lead, assigned representative, follow-ups |
+| Student researching a thesis | Cold lead, gentle reply, slower follow-up sequence |
+| Agency selling backlinks | Spam classification, no outreach |
+| Bot submits a hidden honeypot field | Rejected as spam |
+| Form submitted without an email | Rejected with HTTP 422 |
+| Existing lead submits again | Duplicate detected and logged |
+
+With `DEMO_FAST_FOLLOW_UPS=true` (the default), one sequence day is reduced to one minute for demonstration purposes. This lets you observe the email sequence in Mailpit without waiting several days.
+
+## Quick Start
+
+### Prerequisites
+
+- Git
+- Docker Desktop
+- Docker Compose v2
+- Windows users can use Git Bash or a compatible terminal.
+
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/PallasAthena-prog/n8n-ai-lead-automation.git
-cd n8n-ai-lead-automation
+git clone https://github.com/Deepak-IITian07/ai-lead-automation-n8n.git
+cd ai-lead-automation-n8n
+```
+
+### 2. Configure environment variables
+
+```bash
 cp .env.example .env
-# edit .env: set N8N_ENCRYPTION_KEY to a long random string (openssl rand -hex 24)
-# optional: set LLM_API_KEY to use a real model
+```
+
+Open `.env` and configure the required settings.
+
+At minimum, set `N8N_ENCRYPTION_KEY` to a long, random value. You can generate one using:
+
+```bash
+openssl rand -hex 24
+```
+
+Optionally configure an LLM API key to enable AI-based classification. Without one, the rule-based fallback remains available.
+
+**Important:** Never commit your `.env` file or expose API keys and credentials publicly.
+
+### 3. Start the application
+
+```bash
 docker compose up -d
 ```
 
-On the first start a short-lived `n8n-import` container loads the credentials and the four workflows and publishes them, so there is nothing to click. After about a minute:
+On the first startup, the importer loads the n8n credentials and workflows.
 
-| What | Where |
-| --- | --- |
-| n8n editor (create your owner account on first visit) | http://localhost:5678 |
-| Mailpit inbox | http://localhost:8025 |
-| CRM board | http://localhost:5678/webhook/crm |
-| CRM database | `localhost:5433`, user `crm`, database `crm` |
+Allow the containers a little time to initialize.
 
-Send the sample leads:
+### 4. Access the application
+
+| Service | URL |
+|---|---|
+| n8n Editor | [http://localhost:5678](http://localhost:5678) |
+| Mailpit Inbox | [http://localhost:8025](http://localhost:8025) |
+| CRM Dashboard | [http://localhost:5678/webhook/crm](http://localhost:5678/webhook/crm) |
+| CRM Board Workflow Execution | [Open local execution](http://localhost:5678/workflow/crmBoardFlow0004/executions/175) |
+
+The local execution link is an example execution from the development instance. It may not exist in a fresh installation.
+
+The CRM database is available internally through the configured Docker services. The default host port is `5433`.
+
+### 5. Send sample leads
+
+Run the included script:
 
 ```bash
 bash scripts/send-sample-leads.sh
 ```
 
-Each request answers right away with the result, for example:
+The script submits sample leads covering different categories and scenarios.
+
+Example response:
 
 ```json
-{ "ok": true, "leadId": "1", "category": "hot", "score": 100, "owner": "alex@northwind.test", "classifiedBy": "rules" }
+{
+  "ok": true,
+  "leadId": "1",
+  "category": "hot",
+  "score": 100,
+  "owner": "alex@northwind.test",
+  "classifiedBy": "rules"
+}
 ```
 
-Then look at the emails in Mailpit, refresh the CRM board, or print the database tables:
+Check the results in the Mailpit inbox and CRM dashboard.
+
+To inspect database records:
 
 ```bash
 bash scripts/show-crm.sh
 ```
 
-To send your own lead:
+### 6. Submit a custom lead
+
+You can also test the intake webhook using `curl`:
 
 ```bash
 curl -X POST http://localhost:5678/webhook/lead \
   -H "Content-Type: application/json" \
-  -d '{"name": "Ana Silva", "email": "ana@acme-freight.com", "company": "Acme Freight", "message": "Can we see a demo next week?"}'
+  -d '{
+    "name": "Ana Silva",
+    "email": "ana@acme-freight.com",
+    "company": "Acme Freight",
+    "message": "Can we see a demo next week?"
+  }'
 ```
 
-The webhook also accepts normal HTML form posts (`application/x-www-form-urlencoded`), so a plain `<form action=".../webhook/lead" method="post">` works too.
+The webhook also supports standard HTML form submissions.
 
-## The workflows
+## Workflow Details
+
+The project contains four main n8n workflows.
 
 ### 1. Lead Intake & Qualification
-`POST /webhook/lead`
 
-- **Validate & Normalize** trims and lowercases the input, checks the email and name, reads UTM fields and flags free email providers. If `LEAD_WEBHOOK_SECRET` is set, the request must carry a matching `X-Webhook-Secret` header.
-- **Find Existing Lead** looks the email up in the CRM. Known leads keep their original enquiry, the new message is logged as a resubmission, and no second email goes out.
-- **Build AI Request / AI: Classify Lead** calls any OpenAI-compatible chat API in JSON mode. Only the email domain is sent to the model, never the full address or phone number, and the prompt tells the model to treat the form fields as data, not instructions.
-- **Finalize Classification** validates the model's answer (category, score range, field lengths). If AI is switched off, the call fails, or the answer is unusable, the rule-based scorer runs instead, and the reason is stored with the lead. It also picks an owner for hot and warm leads, always the same rep for the same email.
-- **Save Lead to CRM** inserts the lead (including the personal opening, so a retried email reads the same) and its first activity in one statement. The new lead is also handed to the scheduler as a safety net: if n8n stops before the first email goes out, the scheduler sends it 30 minutes later.
-- **Respond: Lead Accepted** answers the form before any email is sent, so the visitor never waits on SMTP.
-- **Route by Category** sends hot, warm and cold leads their first email (step 0 of their sequence). Hot leads also trigger **Alert Sales Rep**. Spam stops here. The lead's own email runs first, and a failed alert is logged without stopping anything.
-- **Mark Contacted & Schedule** sets the status and the time of the first follow-up. If the first email fails, the lead stays `new` and the scheduler retries it 10 minutes later.
+**Endpoint:** `POST /webhook/lead`
+
+- Validates and normalizes submitted lead information.
+- Checks for existing leads and handles resubmissions.
+- Calls an OpenAI-compatible LLM for classification when configured.
+- Validates the AI response before using it.
+- Uses rule-based scoring as a fallback.
+- Saves lead information and activity history in PostgreSQL.
+- Routes qualified leads to personalized emails and sales alerts.
+- Rejects spam leads from further outreach.
 
 ### 2. Follow-up Scheduler
-Runs every minute.
 
-- **Claim Due Follow-ups** picks up to 10 leads whose next email is due with `FOR UPDATE SKIP LOCKED` and leases them for 30 minutes. Two overlapping runs can never email the same lead twice, and if a run dies halfway the lead simply becomes due again.
-- **Render Follow-up Emails** fills in the template for that step.
-- **Send Follow-up** sends it. An email only counts as sent when the SMTP server returns a message id. Anything else goes to **Retry Later**, which tries again every 10 minutes and marks the lead `undeliverable` after the fifth failure.
-- **Record Follow-up** stores the step that was sent and schedules the next one, or marks the lead `no_response` when the sequence is finished. Each lead is recorded on its own, so one bad row cannot undo the others.
+**Schedule:** Every minute.
 
-### 3. Lead Actions (Book / Unsubscribe)
-`GET /webhook/lead-action?lead=<id>&token=<uuid>&action=book|unsubscribe`
+- Identifies leads whose next follow-up is due.
+- Uses PostgreSQL row locking to prevent duplicate processing.
+- Generates personalized follow-up emails.
+- Tracks successful email deliveries.
+- Retries failed deliveries.
+- Updates lead status and schedules the next follow-up.
 
-Every email contains these two links. The token is a random UUID stored per lead, so links cannot be guessed by changing the id.
+### 3. Lead Actions — Booking & Unsubscribe
 
-Opening a link only shows a confirmation page; the change happens when the person clicks the button on it, which sends a POST to the same URL. Company mail filters such as Microsoft Safe Links open every link in incoming email, so a link that acted on a plain GET would unsubscribe people or fake meeting requests.
+**Endpoint:** `GET /webhook/lead-action`
 
-After confirming, **Book** sets the lead to `meeting_requested`, emails the owner (only the first time, and the result is logged) and redirects to `BOOKING_URL`. **Unsubscribe** shows a short "you're unsubscribed" page. Both stop the follow-ups.
+Supports two actions:
+
+- **Book a call:** Updates the lead status to `meeting_requested`, notifies the owner, and redirects to the configured booking URL.
+- **Unsubscribe:** Stops future follow-up emails.
+
+Confirmation pages prevent email security scanners from accidentally triggering these actions.
 
 ### 4. CRM Board
-`GET /webhook/crm`
 
-A read-only HTML page with pipeline counts and the latest 200 leads. Set `CRM_BOARD_TOKEN` to require `?token=...`.
+**Endpoint:** `GET /webhook/crm`
 
-## Lead lifecycle
+Provides a responsive CRM dashboard connected to PostgreSQL.
+
+The dashboard displays lead information and pipeline statistics, with search, filtering, sorting, and refresh functionality.
+
+An optional `CRM_BOARD_TOKEN` can be configured to protect access to the dashboard.
+
+## Lead Lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> new: form received
-    new --> disqualified: spam
-    new --> contacted: first email (hot / warm)
-    new --> nurturing: first email (cold)
-    contacted --> contacted: follow-up sent
-    nurturing --> nurturing: follow-up sent
-    contacted --> meeting_requested: clicks Book a call
-    nurturing --> meeting_requested: clicks Book a call
-    contacted --> unsubscribed: clicks Unsubscribe
-    nurturing --> unsubscribed: clicks Unsubscribe
-    contacted --> no_response: sequence finished
-    nurturing --> no_response: sequence finished
-    new --> undeliverable: 5 failed sends
-    contacted --> undeliverable: 5 failed sends
-    nurturing --> undeliverable: 5 failed sends
-    no_response --> meeting_requested: books later
+    [*] --> new: Form received
+    new --> disqualified: Spam
+    new --> contacted: First email
+    new --> nurturing: Cold lead email
+    contacted --> contacted: Follow-up sent
+    nurturing --> nurturing: Follow-up sent
+    contacted --> meeting_requested: Books a call
+    nurturing --> meeting_requested: Books a call
+    contacted --> unsubscribed: Unsubscribes
+    nurturing --> unsubscribed: Unsubscribes
+    contacted --> no_response: Sequence finished
+    nurturing --> no_response: Sequence finished
+    new --> undeliverable: Failed deliveries
+    contacted --> undeliverable: Failed deliveries
+    nurturing --> undeliverable: Failed deliveries
+    no_response --> meeting_requested: Books later
 ```
 
-## Email sequences
+## Email Sequences
 
-The copy and timing live in the `sequence_steps` table in [db/init.sql](db/init.sql), not in the workflows, so marketing can change them with a SQL update. Removing the last steps of a sequence simply ends it earlier for leads that reach that point.
+Email content and timing are stored in the `sequence_steps` table in `db/init.sql`.
 
-| Category | Step 0 | Step 1 | Step 2 |
-| --- | --- | --- | --- |
-| hot | immediately | +1 day | +3 days |
-| warm | immediately | +3 days | +7 days |
-| cold | immediately | +7 days | +21 days |
+| Lead category | First email | Second email | Third email |
+|---|---|---|---|
+| Hot | Immediately | After 1 day | After 3 days |
+| Warm | Immediately | After 3 days | After 7 days |
+| Cold | Immediately | After 7 days | After 21 days |
 
-Placeholders: `{{first_name}}`, `{{lead_company}}`, `{{our_company}}`, `{{sender_name}}`, `{{opening}}` (the personal first sentences written by the model) and `{{booking_link}}`. Values are HTML-escaped before they go into an email.
+For demonstration, `DEMO_FAST_FOLLOW_UPS=true` reduces one sequence day to one minute.
 
 ## Configuration
 
-All settings are environment variables in `.env`.
+Application settings are managed through environment variables in `.env`.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `N8N_ENCRYPTION_KEY` | (required) | Encrypts the credentials stored by n8n |
-| `LLM_API_KEY` | empty | Turns on AI classification. Empty means rule-based only |
-| `LLM_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint (Groq, OpenRouter, Ollama, ...) |
-| `LLM_MODEL` | `gpt-4o-mini` | Model name for that endpoint |
-| `COMPANY_NAME`, `COMPANY_DESCRIPTION` | Northwind Analytics | Used in the prompt and in emails |
-| `SENDER_NAME`, `SENDER_EMAIL` | Maya from Northwind | From address of lead emails |
-| `SALES_REPS` | two example reps | Comma-separated list. Hot and warm leads are shared between them |
-| `BOOKING_URL` | example calendar link | Where **Book a call** sends the lead |
-| `DEMO_FAST_FOLLOW_UPS` | `true` | One sequence day = one minute |
-| `PUBLIC_BASE_URL` | `http://localhost:5678` | Base of the links inside emails |
-| `LEAD_WEBHOOK_SECRET` | empty | Requires the `X-Webhook-Secret` header on the intake webhook |
-| `CRM_BOARD_TOKEN` | empty | Requires `?token=` on the CRM board |
-| `CRM_DB_PASSWORD` | `crm_dev_password` | CRM database password (letters and digits) |
+| Variable | Purpose |
+|---|---|
+| `N8N_ENCRYPTION_KEY` | Required key for n8n credential encryption |
+| `LLM_API_KEY` | Enables AI-based lead classification |
+| `LLM_BASE_URL` | OpenAI-compatible API endpoint |
+| `LLM_MODEL` | Model used for classification |
+| `COMPANY_NAME` | Company name used in prompts and emails |
+| `COMPANY_DESCRIPTION` | Company description |
+| `SENDER_NAME` | Sender name in emails |
+| `SENDER_EMAIL` | Sender email address |
+| `SALES_REPS` | Comma-separated list of sales representatives |
+| `BOOKING_URL` | Destination for booking links |
+| `DEMO_FAST_FOLLOW_UPS` | Enables accelerated demo follow-ups |
+| `PUBLIC_BASE_URL` | Base URL used in generated email links |
+| `LEAD_WEBHOOK_SECRET` | Optional authentication for the intake webhook |
+| `CRM_BOARD_TOKEN` | Optional CRM dashboard access token |
+| `CRM_DB_PASSWORD` | PostgreSQL CRM password |
 
-To use a local model with Ollama, set `LLM_API_KEY=ollama`, `LLM_BASE_URL=http://host.docker.internal:11434/v1` and a model you have pulled, for example `LLM_MODEL=llama3.1`.
+For local Ollama integration, configure the LLM endpoint and model in `.env` according to your installed Ollama model.
 
-## Design decisions
+## Design Decisions
 
-- **AI is optional, never a single point of failure.** The model only adds a better score and a personal opening. Validation, routing and the whole follow-up machinery work without it, and every lead records whether it was classified by the model or by the rules, and why.
-- **Answer the form first, then do the slow work.** The webhook responds as soon as the lead is safely in the CRM.
-- **The database is the source of truth.** Statuses, schedule and sequence copy all live in Postgres, so the workflows stay small and a crash never loses state. Each lead has a full activity log.
-- **Safe to run in parallel, safe to crash.** Follow-ups are claimed atomically with a lease, failed sends are retried with a limit, and duplicate submissions are caught both before classification and by a unique constraint.
-- **Links in emails never act on their own.** A confirmation step keeps mail scanners from unsubscribing people or booking calls for them.
-- **Minimal data to the model.** No email addresses or phone numbers go to the LLM, and its output is validated before it is used.
+- **AI is optional:** The system remains functional with rule-based classification when an LLM is unavailable.
+- **Database as the source of truth:** Lead statuses, activities, and follow-up schedules are stored in PostgreSQL.
+- **Reliable follow-ups:** Database locking and retry handling help prevent duplicate processing and recover from failures.
+- **Duplicate protection:** Existing leads are identified before additional outreach.
+- **Safer email actions:** Booking and unsubscribe actions require confirmation.
+- **Minimal data sent to AI:** The classification process avoids sending full email addresses and phone numbers to the model.
+- **Local-first development:** Docker Compose provides a reproducible environment for running and testing the complete application.
 
-## Using a real CRM instead
+## Project Structure
 
-Postgres keeps the demo self-contained. To push leads into HubSpot, Pipedrive or Salesforce as well, add the matching n8n node after **Save Lead to CRM** (for HubSpot: *Create or Update Contact*, mapping email, name, company and a custom `lead_score` property), and keep Postgres as the place where the sequence state lives. To send real emails, point the **Mailpit SMTP** credential at your SMTP provider and set `DEMO_FAST_FOLLOW_UPS=false`.
-
-## Project structure
-
-```
+```text
 .
-├── docker-compose.yml          n8n, Postgres CRM, Mailpit and the one-time importer
-├── .env.example                all settings with working defaults
-├── db/init.sql                 CRM schema, activity log and email sequences
+├── db/
+│   └── init.sql
+├── docs/
+│   └── architecture.md
 ├── n8n/
-│   ├── import.sh               imports credentials and workflows on first start
+│   ├── workflows/
+│   │   ├── 01-lead-intake.json
+│   │   ├── 02-follow-up-scheduler.json
+│   │   ├── 03-lead-actions.json
+│   │   └── 04-crm-board.json
 │   ├── credentials.template.json
-│   └── workflows/              the four workflows as n8n JSON
+│   └── import.sh
 ├── scripts/
-│   ├── send-sample-leads.sh    one lead of each kind
-│   └── show-crm.sh             prints leads, pipeline and recent activity
-└── docs/architecture.md        data model and request flow
+│   ├── send-sample-leads.sh
+│   └── show-crm.sh
+├── .env.example
+├── .gitattributes
+├── .gitignore
+├── docker-compose.yml
+├── LICENSE
+└── README.md
 ```
 
 ## Troubleshooting
 
-- **`n8n-import` exited with an error**: run `docker compose logs n8n-import`. Starting over is safe: `docker compose down -v && docker compose up -d` (this deletes the demo data).
-- **The webhook returns 404**: the workflows are not published yet. Check `docker compose logs n8n` or open the editor and publish *1. Lead Intake & Qualification*.
-- **Every lead says `classifiedBy: rules`**: no `LLM_API_KEY` is set, or the model call failed. The reason is in the `fallback_reason` of the lead's `created` activity (`bash scripts/show-crm.sh`).
-- **Scripts fail on Windows with `$'\r': command not found`**: the files were checked out with Windows line endings. The `.gitattributes` file prevents this for new clones. For an existing clone run `git add --renormalize .` and check out again.
-- **Changed `.env` but nothing happened**: run `docker compose up -d` again so the containers pick up the new values.
+| Problem | Possible solution |
+|---|---|
+| n8n importer exits with an error | Check logs using `docker compose logs n8n-import`. |
+| Webhook returns 404 | Verify that the relevant workflows are imported and published. |
+| Leads use rule-based classification | Check `LLM_API_KEY`, the model endpoint, and the fallback reason. |
+| Scripts fail on Windows with line-ending errors | Check Git line-ending configuration and `.gitattributes`. |
+| Environment changes are not reflected | Run `docker compose up -d` again. |
 
-## Ideas for next steps
+To inspect running containers:
 
-- Enrich leads from the company domain (size, industry) before scoring
-- Read real replies from an IMAP inbox and stop the sequence when someone answers
-- Post hot leads to Slack or Microsoft Teams as well as email
-- A/B test subject lines by adding a variant column to `sequence_steps`
+```bash
+docker compose ps
+```
+
+To inspect application logs:
+
+```bash
+docker compose logs -f n8n
+```
+
+To stop the application:
+
+```bash
+docker compose down
+```
+
+To remove containers and volumes, including demo database data:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The last command deletes the database volume and its stored demo data.
+
+## Future Improvements
+
+- Enrich leads with company information before classification.
+- Integrate real CRM platforms such as HubSpot, Pipedrive, or Salesforce.
+- Add Slack or Microsoft Teams notifications.
+- Detect real email replies and stop follow-up sequences automatically.
+- Experiment with different email templates and subject lines.
+
+## Repository
+
+**GitHub:** [Deepak-IITian07/ai-lead-automation-n8n](https://github.com/Deepak-IITian07/ai-lead-automation-n8n)
+
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
