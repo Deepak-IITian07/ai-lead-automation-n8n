@@ -1,10 +1,8 @@
 {
-  "id": "crmBoardFlow0004",
   "name": "4. CRM Board",
   "nodes": [
     {
       "parameters": {
-        "httpMethod": "GET",
         "path": "crm",
         "responseMode": "responseNode",
         "options": {}
@@ -15,7 +13,7 @@
       "typeVersion": 2,
       "position": [
         0,
-        300
+        304
       ],
       "webhookId": "964aba64-5774-59a6-9b5b-10551b487fef"
     },
@@ -37,16 +35,16 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
       "id": "de041327-344b-5a26-973b-e5867f56fc09",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        220,
-        300
+        224,
+        304
       ]
     },
     {
@@ -79,8 +77,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        440,
-        300
+        448,
+        304
       ]
     },
     {
@@ -94,8 +92,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        660,
-        200
+        672,
+        208
       ],
       "credentials": {
         "postgres": {
@@ -106,7 +104,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Config').first().json.config;\nconst leads = $input.first().json.leads || [];\n\nconst esc = (value) => String(value ?? '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst when = (iso) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '');\n\nconst colors = { hot: '#d64545', warm: '#e8a33d', cold: '#4a90d9', spam: '#9aa5b1' };\nconst badge = (text, color) =>\n  `<span style=\"display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff;background:${color}\">${esc(text)}</span>`;\n\nconst count = (key, value) => leads.filter((l) => l[key] === value).length;\nconst tiles = [\n  ['Total leads', leads.length, '#1f2933'],\n  ['Hot', count('category', 'hot'), colors.hot],\n  ['Warm', count('category', 'warm'), colors.warm],\n  ['Cold', count('category', 'cold'), colors.cold],\n  ['Spam', count('category', 'spam'), colors.spam],\n  ['Meetings requested', count('status', 'meeting_requested'), '#2f9e6f'],\n].map(([label, value, color]) => `\n  <div style=\"flex:1 1 120px;background:#fff;border-radius:8px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.06)\">\n    <div style=\"font-size:12px;color:#7b8794\">${label}</div>\n    <div style=\"font-size:26px;font-weight:bold;color:${color}\">${value}</div>\n  </div>`).join('');\n\nconst rows = leads.map((l) => `\n  <tr>\n    <td>${esc(l.id)}</td>\n    <td><strong>${esc(l.full_name)}</strong><br><span class=\"muted\">${esc(l.email)}</span></td>\n    <td>${esc(l.company)}</td>\n    <td>${l.category ? badge(l.category, colors[l.category] || '#7b8794') : ''}</td>\n    <td>${esc(l.score)}</td>\n    <td>${esc(String(l.status || '').replace(/_/g, ' '))}</td>\n    <td>${esc(l.owner_email)}</td>\n    <td>${Number(l.follow_up_step) >= 0 ? esc(l.follow_up_step) : 'not started'}${l.next_follow_up_at ? `<br><span class=\"muted\">next ${esc(when(l.next_follow_up_at))}</span>` : ''}</td>\n    <td class=\"muted\">${esc(l.classified_by === 'llm' ? 'AI' : l.classified_by)}</td>\n    <td style=\"max-width:320px\">${esc(l.summary)}</td>\n    <td class=\"muted\">${esc(when(l.created_at))}</td>\n  </tr>`).join('');\n\nconst html = `<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>${esc(cfg.companyName)} CRM</title>\n<style>\n  body { font-family: Arial, Helvetica, sans-serif; background: #f5f7fa; color: #1f2933; margin: 0; padding: 24px 16px; }\n  h1 { font-size: 22px; margin: 0 0 4px; }\n  .muted { color: #7b8794; font-size: 12px; }\n  .wrap { overflow-x: auto; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }\n  table { border-collapse: collapse; width: 100%; font-size: 14px; }\n  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e4e7eb; vertical-align: top; }\n  th { background: #f0f2f5; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #52606d; }\n</style></head>\n<body>\n  <h1>${esc(cfg.companyName)} lead pipeline</h1>\n  <p class=\"muted\">Newest first. Refresh to see new leads and follow-ups.</p>\n  <div style=\"display:flex;flex-wrap:wrap;gap:12px;margin:16px 0\">${tiles}</div>\n  <div class=\"wrap\"><table>\n    <thead><tr><th>#</th><th>Lead</th><th>Company</th><th>Category</th><th>Score</th><th>Status</th>\n    <th>Owner</th><th>Follow-up</th><th>By</th><th>Summary</th><th>Created</th></tr></thead>\n    <tbody>${rows || '<tr><td colspan=\"11\" class=\"muted\">No leads yet. Run: bash scripts/send-sample-leads.sh</td></tr>'}</tbody>\n  </table></div>\n</body></html>`;\n\nreturn [{ json: { html } }];\n"
+        "jsCode": "\nconst cfg = $('Config').first().json.config;\nconst leads = $input.first().json.leads || [];\n\nconst esc = (value) => String(value ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;')\n  .replace(/'/g, '&#39;');\n\nconst when = (iso) => {\n  if (!iso) return '';\n  const date = new Date(iso);\n  if (Number.isNaN(date.getTime())) return '';\n  return date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\n};\n\nconst colors = {\n  hot: '#dc5454',\n  warm: '#d99a35',\n  cold: '#4789c8',\n  spam: '#929eae'\n};\n\nconst count = (key, value) =>\n  leads.filter((l) => l[key] === value).length;\n\nconst statuses = [...new Set(\n  leads.map(l => String(l.status || '')).filter(Boolean)\n)].sort();\n\nconst badge = (text, color) =>\n  `<span class=\"badge\" style=\"--badge-color:${color}\">${esc(text)}</span>`;\n\nconst tiles = [\n  { label: 'Total leads', value: leads.length, icon: '◎', color: '#5277d5' },\n  { label: 'Hot leads', value: count('category', 'hot'), icon: '↗', color: colors.hot },\n  { label: 'Warm leads', value: count('category', 'warm'), icon: '◷', color: colors.warm },\n  { label: 'Cold leads', value: count('category', 'cold'), icon: '❄', color: colors.cold },\n  { label: 'Spam', value: count('category', 'spam'), icon: '⊘', color: colors.spam },\n  { label: 'Meetings', value: count('status', 'meeting_requested'), icon: '✓', color: '#259b78' }\n].map(tile => `\n  <article class=\"stat-card\">\n    <div class=\"stat-top\">\n      <span class=\"stat-label\">${esc(tile.label)}</span>\n      <span class=\"stat-icon\" style=\"color:${tile.color};background:${tile.color}14\">${tile.icon}</span>\n    </div>\n    <div class=\"stat-value\">${tile.value}</div>\n  </article>\n`).join('');\n\nconst rows = leads.map(l => `\n  <tr>\n    <td class=\"id-cell\">#${esc(l.id)}</td>\n    <td>\n      <div class=\"lead-name\">${esc(l.full_name || 'Unnamed')}</div>\n      <div class=\"subtext\">${esc(l.email)}</div>\n    </td>\n    <td>${esc(l.company || '—')}</td>\n    <td>${l.category ? badge(l.category, colors[l.category] || '#929eae') : '—'}</td>\n    <td><span class=\"score\">${esc(l.score ?? '—')}</span></td>\n    <td><span class=\"status-text\">${esc(String(l.status || '—').replace(/_/g, ' '))}</span></td>\n    <td>${esc(l.owner_email || '—')}</td>\n    <td>\n      ${Number(l.follow_up_step) >= 0 ? esc(l.follow_up_step) : 'Not started'}\n      ${l.next_follow_up_at ? `<div class=\"subtext\">Next: ${esc(when(l.next_follow_up_at))}</div>` : ''}\n    </td>\n    <td>${badge(l.classified_by === 'llm' ? 'AI' : (l.classified_by || '—'), '#64748b')}</td>\n    <td class=\"summary-cell\">${esc(l.summary || '—')}</td>\n    <td class=\"date-cell\">${esc(when(l.created_at) || '—')}</td>\n  </tr>\n`).join('');\n\nconst statusOptions = statuses.map(status =>\n  `<option value=\"${esc(status)}\">${esc(status.replace(/_/g, ' '))}</option>`\n).join('');\n\nconst html = `<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>${esc(cfg.companyName)} | Lead CRM</title>\n<style>\n:root {\n  --bg: #f5f7fb;\n  --surface: #ffffff;\n  --text: #182230;\n  --muted: #788598;\n  --border: #e8ecf2;\n  --primary: #5277d5;\n  --shadow: 0 3px 14px rgba(28, 45, 75, .045);\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  margin: 0;\n  padding: 30px;\n  background: var(--bg);\n  color: var(--text);\n  font-family: Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n  font-size: 14px;\n}\n\n.container { max-width: 1600px; margin: auto; }\n\n.header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 16px;\n  margin-bottom: 28px;\n}\n\n.brand { display: flex; align-items: center; gap: 12px; }\n\n.brand-icon {\n  width: 43px;\n  height: 43px;\n  border-radius: 12px;\n  display: grid;\n  place-items: center;\n  background: #e9efff;\n  color: var(--primary);\n  font-size: 23px;\n  font-weight: 700;\n}\n\nh1 { font-size: 23px; letter-spacing: -.7px; margin: 0 0 5px; }\n.subtitle { color: var(--muted); font-size: 13px; }\n\n.refresh {\n  padding: 10px 16px;\n  border: 1px solid var(--border);\n  border-radius: 9px;\n  background: white;\n  color: #344054;\n  text-decoration: none;\n  font-weight: 600;\n  cursor: pointer;\n}\n\n.section-title {\n  font-size: 15px;\n  font-weight: 700;\n  margin: 0 0 14px;\n}\n\n.stats {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n  gap: 15px;\n  margin-bottom: 28px;\n}\n\n.stat-card {\n  background: var(--surface);\n  padding: 19px;\n  border: 1px solid var(--border);\n  border-radius: 12px;\n  box-shadow: var(--shadow);\n}\n\n.stat-top { display: flex; justify-content: space-between; align-items: center; }\n.stat-label { color: var(--muted); font-size: 12px; font-weight: 600; }\n.stat-icon {\n  width: 32px;\n  height: 32px;\n  display: grid;\n  place-items: center;\n  border-radius: 9px;\n  font-size: 18px;\n}\n.stat-value { font-size: 29px; font-weight: 750; margin-top: 13px; letter-spacing: -1px; }\n\n.panel {\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: 13px;\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n\n.panel-head {\n  padding: 20px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 16px;\n  flex-wrap: wrap;\n  border-bottom: 1px solid var(--border);\n}\n\n.panel-title { font-size: 16px; font-weight: 700; }\n.panel-subtitle { color: var(--muted); font-size: 12px; margin-top: 5px; }\n\n.controls { display: flex; gap: 9px; flex-wrap: wrap; }\n\n.search, .filter {\n  height: 38px;\n  border: 1px solid var(--border);\n  border-radius: 8px;\n  padding: 0 12px;\n  background: #fff;\n  color: #344054;\n  outline: none;\n  font-size: 12px;\n}\n\n.search { width: 220px; }\n.search:focus, .filter:focus { border-color: var(--primary); }\n\n.table-scroll { overflow-x: auto; width: 100%; }\n\ntable {\n  width: 100%;\n  min-width: 1250px;\n  border-collapse: collapse;\n  text-align: left;\n}\n\nth {\n  padding: 13px 15px;\n  background: #f9fafc;\n  color: #788598;\n  font-size: 10px;\n  font-weight: 750;\n  text-transform: uppercase;\n  letter-spacing: .07em;\n  white-space: nowrap;\n}\n\nth button {\n  all: unset;\n  cursor: pointer;\n  color: inherit;\n  font: inherit;\n}\n\nth button:hover { color: var(--primary); }\n\ntd {\n  padding: 14px 15px;\n  border-top: 1px solid #f0f2f6;\n  color: #475467;\n  font-size: 12px;\n  vertical-align: middle;\n}\n\ntbody tr:hover { background: #fafbfe; }\n\n.id-cell { color: #929db0; font-weight: 600; }\n.lead-name { color: #202d40; font-weight: 650; font-size: 13px; }\n.subtext { color: #929db0; font-size: 11px; margin-top: 4px; }\n.score { color: #344e9c; font-weight: 700; }\n.summary-cell { max-width: 240px; line-height: 1.5; }\n.date-cell { white-space: nowrap; color: #8995a7; }\n\n.badge {\n  display: inline-block;\n  background: color-mix(in srgb, var(--badge-color) 12%, white);\n  color: var(--badge-color);\n  border-radius: 6px;\n  padding: 5px 9px;\n  font-size: 10px;\n  font-weight: 750;\n  white-space: nowrap;\n}\n\n.table-footer {\n  padding: 15px 20px;\n  color: var(--muted);\n  font-size: 12px;\n  border-top: 1px solid var(--border);\n  display: flex;\n  justify-content: space-between;\n  gap: 10px;\n}\n\n.empty { text-align: center; padding: 45px 20px; color: var(--muted); }\n\n@media (max-width: 1100px) {\n  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n}\n\n@media (max-width: 650px) {\n  body { padding: 17px 12px; }\n  .header { align-items: flex-start; }\n  h1 { font-size: 19px; }\n  .brand-icon { width: 38px; height: 38px; }\n  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }\n  .stat-card { padding: 14px; }\n  .stat-value { font-size: 25px; }\n  .panel-head { padding: 15px; }\n  .controls { width: 100%; }\n  .search { width: 100%; }\n  .filter { flex: 1; min-width: 0; }\n  .table-footer { flex-direction: column; }\n}\n</style>\n</head>\n<body>\n<div class=\"container\">\n\n  <header class=\"header\">\n    <div class=\"brand\">\n      <div class=\"brand-icon\">↗</div>\n      <div>\n        <h1>${esc(cfg.companyName)} CRM</h1>\n        <div class=\"subtitle\">Lead management and sales pipeline</div>\n      </div>\n    </div>\n    <button class=\"refresh\" onclick=\"location.reload()\">↻ &nbsp; Refresh</button>\n  </header>\n\n  <div class=\"section-title\">Pipeline overview</div>\n  <section class=\"stats\">${tiles}</section>\n\n  <section class=\"panel\">\n    <div class=\"panel-head\">\n      <div>\n        <div class=\"panel-title\">All leads</div>\n        <div class=\"panel-subtitle\">Manage and monitor your incoming leads</div>\n      </div>\n      <div class=\"controls\">\n        <input id=\"search\" class=\"search\" type=\"search\" placeholder=\"⌕  Search leads...\">\n        <select id=\"category\" class=\"filter\">\n          <option value=\"\">All categories</option>\n          <option value=\"hot\">Hot</option>\n          <option value=\"warm\">Warm</option>\n          <option value=\"cold\">Cold</option>\n          <option value=\"spam\">Spam</option>\n        </select>\n        <select id=\"status\" class=\"filter\">\n          <option value=\"\">All statuses</option>\n          ${statusOptions}\n        </select>\n      </div>\n    </div>\n\n    <div class=\"table-scroll\">\n      <table id=\"leadsTable\">\n        <thead>\n          <tr>\n            <th><button data-sort=\"0\">ID ↕</button></th>\n            <th><button data-sort=\"1\">Lead ↕</button></th>\n            <th><button data-sort=\"2\">Company ↕</button></th>\n            <th><button data-sort=\"3\">Category ↕</button></th>\n            <th><button data-sort=\"4\">Score ↕</button></th>\n            <th><button data-sort=\"5\">Status ↕</button></th>\n            <th><button data-sort=\"6\">Owner ↕</button></th>\n            <th><button data-sort=\"7\">Follow-up ↕</button></th>\n            <th><button data-sort=\"8\">Source ↕</button></th>\n            <th>Summary</th>\n            <th><button data-sort=\"10\">Created ↕</button></th>\n          </tr>\n        </thead>\n        <tbody id=\"leadRows\">\n          ${rows || '<tr><td colspan=\"11\" class=\"empty\">No leads available yet. Submit a sample lead to get started.</td></tr>'}\n        </tbody>\n      </table>\n    </div>\n\n    <div class=\"table-footer\">\n      <span id=\"resultCount\">Showing ${leads.length} leads</span>\n      <span>Updated when you refresh the dashboard</span>\n    </div>\n  </section>\n\n</div>\n\n<script>\n(function () {\n  const search = document.getElementById('search');\n  const category = document.getElementById('category');\n  const status = document.getElementById('status');\n  const tbody = document.getElementById('leadRows');\n  const counter = document.getElementById('resultCount');\n  const originalRows = Array.from(tbody.querySelectorAll('tr'));\n  let sortColumn = -1;\n  let sortDirection = 1;\n\n  function filterRows() {\n    const query = search.value.toLowerCase().trim();\n    let visible = 0;\n\n    originalRows.forEach(row => {\n      const text = row.textContent.toLowerCase();\n      const categoryCell = row.cells[3];\n      const statusCell = row.cells[5];\n\n      const categoryValue = categoryCell ? categoryCell.textContent.trim().toLowerCase() : '';\n      const statusValue = statusCell ? statusCell.textContent.trim().toLowerCase() : '';\n\n      const matches =\n        text.includes(query) &&\n        (!category.value || categoryValue === category.value) &&\n        (!status.value || statusValue === status.value.replace(/_/g, ' '));\n\n      row.style.display = matches ? '' : 'none';\n      if (matches) visible++;\n    });\n\n    counter.textContent = 'Showing ' + visible + ' of ' + originalRows.length + ' leads';\n  }\n\n  search.addEventListener('input', filterRows);\n  category.addEventListener('change', filterRows);\n  status.addEventListener('change', filterRows);\n\n  document.querySelectorAll('[data-sort]').forEach(button => {\n    button.addEventListener('click', () => {\n      const column = Number(button.dataset.sort);\n      sortDirection = sortColumn === column ? -sortDirection : 1;\n      sortColumn = column;\n\n      const sorted = originalRows.slice().sort((a, b) => {\n        const av = a.cells[column]?.textContent.trim() || '';\n        const bv = b.cells[column]?.textContent.trim() || '';\n        return av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' }) * sortDirection;\n      });\n\n      sorted.forEach(row => tbody.appendChild(row));\n      filterRows();\n    });\n  });\n\n  filterRows();\n})();\n</script>\n</body>\n</html>`;\n\nreturn [{ json: { html } }];\n"
       },
       "id": "a700877e-28a6-5049-9ec5-8c8f5a5c1cd3",
       "name": "Render Board",
@@ -114,7 +112,7 @@
       "typeVersion": 2,
       "position": [
         880,
-        200
+        208
       ]
     },
     {
@@ -138,8 +136,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1100,
-        200
+        1104,
+        208
       ]
     },
     {
@@ -163,11 +161,12 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        660,
-        420
+        672,
+        432
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Open CRM Board": {
       "main": [
@@ -232,9 +231,16 @@
       ]
     }
   },
+  "active": true,
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "active": false
+  "versionId": "2cbea774-2af1-46aa-9223-4d1acded2fcb",
+  "meta": {
+    "instanceId": "4d2b1c9d92ec0b33e26be414c6baaf9aae05cffce81bcbf66fb9b008f02c2b4c"
+  },
+  "nodeGroups": [],
+  "id": "crmBoardFlow0004",
+  "tags": []
 }
